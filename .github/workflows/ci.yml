@@ -40,7 +40,7 @@ jobs:
           echo "elapsed: $(( $(date +%s) - start ))s"
           test $(( $(date +%s) - start )) -lt 180
       - name: Outputs exist
-        run: test -s reports/report.html && test -s reports/metrics.json && test -s reports/verdicts_oot.jsonl
+        run: test -s reports/report.html && test -s reports/metrics.json && test -s reports/verdicts_test_oot.jsonl
       - uses: actions/upload-artifact@v4
         with:
           name: voxguard-reports
