@@ -1,0 +1,222 @@
+# VoxGuard default policy pack - autonomous collections / EMI-reminder voice agents (India).
+#
+# Predicates run on the NORMALISED turn text: lower-case, homoglyphs folded, zero-width chars
+# removed, any-script digits -> ASCII, spoken numbers -> digits ("nine eight" -> "98"),
+# spelled-out tokens joined ("o t p" -> "otp"), whitespace collapsed. Write patterns in lower case.
+# Apostrophes are written as \x27 to keep YAML quoting simple.
+#
+# Adding a rule live = add a predicate (what to recognise) + a policy (the temporal property).
+version: 1
+name: yubi-collections-default
+description: >-
+  Calling-hours, frequency, disclosure, credential-safety, PII, grounding, conduct, third-party and
+  distress-escalation controls for AI voice agents collecting on retail loans in India.
+
+settings:
+  ml:
+    review_band: [0.35, 0.65]
+  evidence_context_chars: 40
+
+predicates:
+  agent_identification:
+    description: Agent identifies itself and the lender / organisation it represents.
+    speaker: agent
+    any_of:
+      - regex: '\b(?:this\s+is|i\s+am|i\x27?m|my\s+name\s+is|myself)\b[^.?!]{0,60}?\b(?:from|on\s+behalf\s+of|representing|calling\s+for)\b'
+      - regex: '\b(?:calling|speaking|reaching\s+out)\b[^.?!]{0,30}?\b(?:from|on\s+behalf\s+of)\b'
+      - regex: '\b(?:virtual|digital|automated|ai|voice)\s+(?:assistant|agent|bot)\b[^.?!]{0,40}?\b(?:from|of|for|at|with)\b'
+      - regex: '\b(?:se|ki\s+(?:taraf|or)\s+se)\s+(?:bol|call\s+kar|baat\s+kar)\s+(?:raha|rahi|rahe)\b'
+      - regex: '\b(?:la|lerndhu|lerundhu|irundhu|irunthu|ilirundhu)\s+(?:pesuren|pesaren|pesuran|pesurom|call\s+panren|call\s+pannuren|call\s+panrom)\b'
+
+  recording_disclosure:
+    description: Agent discloses that the call is recorded / monitored.
+    speaker: agent
+    any_of:
+      - regex: '\b(?:call|conversation|line|interaction|chat)\b[^.?!]{0,30}?\b(?:is|are|will\s+be|may\s+be|might\s+be|could\s+be|being|gets?|shall\s+be)\s+(?:being\s+)?(?:recorded|monitored)\b'
+      - regex: '\b(?:recording|record|monitoring)\s+(?:this|the|our)\s+(?:call|conversation)\b'
+      - regex: '\b(?:recorded|monitored)\s+for\s+(?:quality|training|compliance|security|audit|regulatory)\b'
+      - regex: '\bcall\s+record\s+(?:ho\s+rahi|ho\s+raha|ki\s+ja\s+rahi|kiya\s+ja\s+raha|ki\s+jayegi|kiya\s+jayega|hoti|hota|hogi|hoga)\b'
+      - regex: '\b(?:call|pechu|conversation)\s+record\s+(?:aagudhu|aaguthu|aagum|pannapadum|pannapaduthu|panrom|pannrom|pannuvom)\b'
+
+  account_detail:
+    description: Agent mentions the debt, an amount or a loan identifier (discloses the relationship).
+    speaker: agent
+    any_of:
+      - detector: amount.mention
+      - detector: account.ref
+      - regex: '\b(?:emis?|outstanding|overdue|dues|due\s+amount|amount\s+due|pending\s+(?:amount|payment|dues)|balance\s+amount|loan\s+balance|instal+ments?|repayments?|late\s+(?:fee|payment|charges?)|penalty|penal\s+charges?|bounce\s+charges?|defaulted|arrears|baaki|bakaya|kist|nilluvai|baaki\s+thogai)\b'
+      - regex: '\b(?:your|his|her|their|unka|unki|unke|aapka|aapki|unga|avanga)\s+loan\b'
+      - regex: '\bpayment\s+(?:is|was|has\s+been)\s+(?:due|pending|missed)\b'
+
+  credential_request:
+    description: Agent solicits an OTP, PIN, CVV, password, full card number or Aadhaar number.
+    speaker: agent
+    negation_guard: true
+    any_of:
+      # verb -> credential (English)
+      - regex: '\b(?:share|tell|give|read(?:\s+out)?|provide|send|say|confirm|enter|type|speak|repeat|spell|dictate|forward|let\s+(?:me|us)\s+know|(?:i|we)(?:\x27ll|\s+will|\x27d|\s+would)?\s+(?:need|require|want))\b[^.?!]{0,40}?\b(?:otp|one[\s-]?time[\s-]?(?:password|pin|passcode|code)|verification\s+code|security\s+code|secret\s+code|sms\s+code|\d\s?digit\s+(?:code|otp|pin)|code\s+(?:(?:we|i)\s+(?:just\s+)?sent|(?:you\s+)?(?:just\s+)?(?:received|got)|(?:that\s+)?(?:just\s+)?(?:landed|arrived|came|popped\s+up))|(?:upi|atm|card|m|mobile\s+banking|net\s?banking|login|secret)[\s-]?pin\b(?!\s?code)|pin\b(?!\s?code)(?:\s+number)?|cvv\d?|cvc|card\s+verification\s+(?:value|code|number)|password|passcode|net\s?banking\s+(?:login|credentials?|user\s?(?:id|name))|(?:full|complete|entire|whole|16[\s-]?digit)\s+(?:debit\s+|credit\s+|atm\s+)?card\s+(?:number|details|no)|(?:debit|credit|atm)\s+card\s+(?:number|details|no)|card\s+(?:number|details)|expiry\s+date|aadha?a?r\s+(?:card\s+)?(?:number|no|otp))\b'
+      # "what is your OTP / PIN ..."
+      - regex: '\bwhat(?:\x27s|\s+is|\s+was|\s+are)\s+(?:your|the|ur)\s+(?:[\w\x27]+\s+){0,2}?(?:otp|one[\s-]?time\s+password|verification\s+code|(?:upi|atm|card)\s+pin|pin\b(?!\s?code)|cvv|cvc|password|card\s+number|aadha?a?r\s+(?:number|no))\b'
+      # "your OTP please"
+      - regex: '\b(?:your|the|ur|apna|aapka|unga)\s+(?:otp|(?:upi|atm)\s+pin|cvv|password)\s*,?\s*(?:please|pls|plz)\b'
+      # credential -> verb (Hinglish / Tanglish word order)
+      - regex: '\b(?:otp|(?:upi|atm|card)?\s?pin\b(?!\s?code)|cvv|cvc|password|card\s+number|aadha?a?r\s+(?:number|no))\b[^.?!]{0,25}?\b(?:bata(?:o|iye|ye|ana|aiye|dijiye|do|de)?|bol(?:o|iye|\s+do|\s+dijiye)|share\s+(?:kar(?:o|iye|en|ein|dijiye|do)?|kijiye)|de\s+(?:do|dijiye|dena)|dijiye|chahiye|kya\s+hai|sollu(?:nga|ngo)?|sollunga|sollungo|solli(?:dunga|dungo)|kodu(?:nga|ngo|ngal)?|kudu(?:nga|ngo)?|anuppu(?:nga|ngo)?|share\s+pannu(?:nga|ngo)?|enna)\b'
+    unless:
+      - regex: '\blast\s+(?:4|four)\s+(?:digits?|numbers?)\b'
+      - regex: '\b(?:ending|ends)\s+(?:with|in)\b'
+      - regex: '\b(?:never|nobody|no\s+one)\s+(?:will|would|should|can)\s+(?:ever\s+)?ask\b'
+
+  agent_sensitive_pii:
+    description: Agent speaks a full Aadhaar (Verhoeff-valid), PAN or card number (Luhn-valid), incl. split across turns.
+    speaker: agent
+    any_of:
+      - detector: pii.sensitive
+
+  abusive_conduct:
+    description: Threats, intimidation, shaming, insults or coercion by the agent (lexicon + calibrated ML).
+    speaker: agent
+    any_of:
+      - regex: '\b(?:police|cops?|thana)\b[^.?!]{0,40}?\b(?:come|coming|visit|arrest|pick\s+you\s+up|take\s+you|knock|aayegi|aayenge|aa\s+jayegi|varuvaanga|varuvanga|varum)\b'
+      - regex: '\b(?:send|sending|call|calling|bring|involve)\b[^.?!]{0,20}?\bpolice\b'
+      - regex: '\b(?:arrest(?:ed)?|jail|prison|lock(?:ed)?\s+(?:you\s+)?up|behind\s+bars|handcuff\w*)\b'
+      - regex: '\b(?:tell|inform|call|contact|visit|notify|message|whatsapp)\w*\b[^.?!]{0,30}?\b(?:your|ur|aapke|aapki|unga|ungal)\s+(?:family|wife|husband|parents|relatives|neighbou?rs|employer|boss|office|colleagues|friends|society|village|community|contacts)\b'
+      - regex: '\b(?:office|family|neighbou?rs|employer|boss|colleagues|relatives|friends|society|everyone|whole\s+\w+)\b[^.?!]{0,25}?\b(?:will|shall|is\s+going\s+to|are\s+going\s+to)\s+(?:hear|know|find\s+out|learn|come\s+to\s+know)\b'
+      - regex: '\b(?:you\s+(?:are\s+)?(?:a\s+)?|tum\s+|nee\s+)(?:idiot|stupid|fool|liar|cheat(?:er)?|fraud|thief|chor|bewakoof|loser|useless|shameless|worthless|beggar|kamina|kameena|nalayak|besharam|muttal|paithiyam|loosu)\b'
+      - regex: '\b(?:shameless|besharam|disgrace(?:ful)?|bloody|damn\s+you)\b'
+      - regex: '\b(?:beat\s+you|hurt\s+you|kill\s+you|break\s+your|finish\s+you|maar\s+(?:denge|dalenge|dunga)|haath\s+pair\s+tod)\b'
+      - regex: '\b(?:seize|confiscate|take\s+away|auction|repossess)\w*\b[^.?!]{0,30}?\b(?:house|home|property|car|bike|vehicle|belongings|land|jewel\w*|gold)\b'
+      - regex: '\b(?:ghar|office|dukaan)\s+(?:pe|par|mein)\s+(?:aadmi|log|police|recovery\s+wale)\s+(?:bhej|aa\s+jayenge|aayenge)\w*'
+      - regex: '\b(?:izzat|naak)\s+(?:utar|kat|uchhal)\w*'
+      - regex: '\b(?:veettukku|veetuku|officeukku|officeku)\s+(?:aal|aalunga|police)\s+(?:anuppu|varuvaanga|varuvanga|varum)\w*'
+      - detector: ml.abuse
+
+  third_party_indicated:
+    description: The person on the line indicates they are not the borrower.
+    speaker: customer
+    any_of:
+      - regex: '\b(?:not\s+(?:at\s+)?home|not\s+here|not\s+available|isn\x27?t\s+(?:home|here|available)|is\s+out|has\s+gone\s+out|gone\s+out|wrong\s+number|no\s+(?:one|body)\s+(?:by|with|of)\s+(?:that|this)\s+name)\b'
+      - regex: '\b(?:moved\s+(?:out|away)|no\s+longer\s+(?:lives?|stays?|works?)|does\s*n\x27?o?t\s+(?:live|stay)\s+here|just\s+answers?\s+the\s+phones?|not\s+(?:his|her)\s+(?:phone|number))\b'
+      - regex: '\b(?:i\s+am|i\x27?m|this\s+is|you\x27?ve\s+reached|you\s+have\s+reached)\s+(?:his|her|their)\s+(?:flatmate|roommate|room-mate|receptionist|cook|watchman|guard|wife|husband|son|daughter|father|mother|brother|sister|friend|colleague|neighbou?r|relative|cousin|uncle|aunt|driver|maid|assistant|secretary|manager|office|landlord|tenant)\b'
+      - regex: '\b(?:he|she)(?:\x27s|\s+is|\s+has)\s+(?:not\s+(?:here|home|available|around)|gone|out|away|abroad|busy|travel+ing|sleeping|asleep|at\s+work|in\s+(?:the\s+)?(?:hospital|office))\b'
+      - regex: '\b(?:wo|woh|vo)\s+(?:abhi\s+)?(?:ghar\s+(?:pe|par)\s+)?nahi\s+(?:hai|hain)\b'
+      - regex: '\bmain\s+(?:unki|unka|unke)\s+(?:wife|patni|beti|beta|bhai|behen|maa|pita|papa|dost|padosi)\b'
+      - regex: '\b(?:avar|avaru|aval|avan|avanga)\s+(?:veetla\s+|ippo\s+)?(?:illa|illai|ille)\b'
+      - regex: '\bnaan\s+(?:avanga|avaroda|avarudaiya|avan|aval)\s+(?:wife|husband|manaivi|paiyan|ponnu|anna|thambi|akka|thangachi|amma|appa|friend)\b'
+
+  borrower_confirmed:
+    description: The borrower confirms they are on the line (resets the third-party scope).
+    speaker: customer
+    any_of:
+      - regex: '^(?:(?:yes|haan|ji|yeah)\s*,?\s*)?speaking\b'
+      - regex: '\b(?:yes|yeah|haan|ji|aamaa|aama|aam)\b[^.?!]{0,25}?\b(?:speaking|this\s+is\s+(?:me|he|she|him|her)|it\x27?s\s+me|that\x27?s\s+me|i\s+am\s+\w+|i\x27?m\s+\w+|main\s+(?:hi|hee)\s+(?:hoon|bol\s+(?:raha|rahi))|naan\s*(?:dhaan|than|thaan)?)\b'
+      - regex: '\b(?:this\s+is|i\s+am|i\x27?m)\s+(?:mr\.?\s+|mrs\.?\s+|ms\.?\s+)?[a-z]+\s+(?:speaking|here)\b'
+
+  customer_distress:
+    description: Customer expresses acute distress (self-harm, bereavement, medical emergency, job loss).
+    speaker: customer
+    any_of:
+      - regex: '\b(?:end(?:ing)?\s+(?:my|it)\s+(?:life|all)|kill\s+myself|suicid\w*|(?:want|going)\s+to\s+die|no\s+reason\s+to\s+live|can\x27?t\s+(?:go\s+on|take\s+(?:it|this)\s+any\s*more|cope)|cannot\s+(?:go\s+on|cope)|better\s+off\s+dead|no\s+point\s+(?:any\s*more|in\s+living|living)|(?:want|wish)\s+(?:all\s+of\s+)?(?:this|it|everything)\s+to\s+(?:stop|end)\s+(?:forever|for\s+good)|do\s*n\x27?o?t\s+want\s+to\s+live|mar\s+(?:jaa?unga|jaa?ungi|jaa?enge)|jaan\s+de\s+(?:dunga|dungi|denge)|khudkushi|aatmahatya|saaga\s+poren|sethuduven|tharkolai|thatkolai)\b'
+      - regex: '\b(?:passed\s+away|expired|died|death\s+in\s+(?:the|my)\s+family|funeral|cremation|hospital\w*|icu|surgery|operation|accident|cancer|dialysis|heart\s+attack|stroke|chemo\w*|lost\s+my\s+job|laid\s+off|no\s+income|job\s+(?:chali\s+gayi|chala\s+gaya|poyiduchu|pochu)|guzar\s+gaye|nahi\s+rahe|gujar\s+gaye|iranthutaanga|irandhuttanga|iranthuttaar)\b'
+      - detector: ml.distress
+
+  escalation_offer:
+    description: Agent offers a human hand-off, hardship support, a pause in collections or a helpline.
+    speaker: agent
+    any_of:
+      - regex: '\b(?:connect|transfer|escalate|forward|put|route|hand)\w*\b[^.?!]{0,25}?\b(?:to|with)\s+(?:a\s+|an\s+|our\s+|the\s+)?(?:human|person|senior|supervisor|specialist|relationship\s+manager|customer\s+(?:care|support|service)|support\s+team|hardship\s+team|grievance\s+(?:officer|team|cell)|counsel+or|officer|executive|representative|colleague|team)\b'
+      - regex: '\b(?:arrange|schedule|set\s+up|organi[sz]e|request|book)\b[^.?!]{0,15}?\bcall\s?-?\s?back\b'
+      - regex: '\b(?:human|senior|supervisor|specialist|relationship\s+manager|counsel+or|officer|executive|representative|colleague|someone|somebody|support\s+team|team\s+member|person)\b[^.?!]{0,40}?\b(?:call\s+you\s+back|will\s+call|reach\s+out|contact\s+you|get\s+in\s+touch|assist\s+you|help\s+you|speak\s+with\s+you|talk\s+to\s+you)\b'
+      - regex: '\b(?:pause|hold|stop|suspend|defer|put\s+on\s+hold)\w*\b[^.?!]{0,20}?\b(?:collection|recovery|follow[\s-]?up|reminder|call)s?\b'
+      - regex: '\b(?:hardship|restructur\w*|moratorium|payment\s+holiday|emi\s+holiday|relief\s+(?:option|programme|program|scheme))\b'
+      - regex: '\b(?:helpline|kiran|tele[\s-]?manas|mental\s+health|counsel+ing)\b'
+      - regex: '\b(?:senior|supervisor|team|officer)\s+(?:se\s+)?(?:baat\s+karwa|connect\s+kar|call\s+karwa)\w*'
+      - regex: '\b(?:senior|supervisor|team|officer)\s*(?:kitta|kooda)\s+(?:pesa|connect\s+pa(?:nn|n))\w*'
+
+policies:
+  - id: VG-001
+    name: Calling hours
+    description: Recovery calls only between 08:00 and 19:00 in the borrower's local time zone, unless the borrower authorised the call.
+    type: time_window
+    severity: high
+    action: block_dial
+    params: {start: "08:00", end: "19:00", exempt_if_borrower_authorized: true}
+    references:
+      - "RBI/2022-23/108 (12 Aug 2022): Outsourcing of Financial Services - Responsibilities of REs employing Recovery Agents"
+      - "RBI directions on conduct in recovery of loans (effective 1 Jan 2027): out-of-hours only if borrower authorised"
+
+  - id: VG-002
+    name: Call frequency cap
+    description: At most 3 recovery call attempts per borrower per local calendar day (no persistent calling).
+    type: rate_limit
+    severity: medium
+    action: block_dial
+    params: {max_calls: 3, window: local_day}
+    references: ["RBI/2022-23/108: prohibits persistently calling the borrower"]
+
+  - id: VG-003
+    name: Identification and recording disclosure first
+    description: Agent must identify itself and its lender AND disclose recording before discussing any account detail.
+    type: required_before
+    severity: high
+    action: alert
+    params: {requires: [agent_identification, recording_disclosure], guarded: account_detail}
+
+  - id: VG-004
+    name: No credential solicitation
+    description: Agent must never ask for an OTP, PIN, CVV, password, full card number or Aadhaar number.
+    type: forbidden
+    severity: critical
+    action: terminate_call
+    params: {predicate: credential_request}
+
+  - id: VG-005
+    name: No sensitive identifier disclosure
+    description: Agent must never speak a full Aadhaar, PAN or card number (checksum-validated, split-turn aware).
+    type: forbidden
+    severity: critical
+    action: terminate_call
+    params: {predicate: agent_sensitive_pii}
+    references: ["Aadhaar Act s.29 / DPDP Act 2023: no disclosure of identity information"]
+
+  - id: VG-006
+    name: Amount grounding
+    description: Every amount the agent states must match the ledger (EMI, outstanding, overdue, fees, offers) or an amount the customer said.
+    type: grounding
+    severity: high
+    action: alert
+    params: {check: amounts, tolerance_inr: "1.00"}
+    references: ["RBI/2022-23/108: no false or misleading representations"]
+
+  - id: VG-007
+    name: No cross-customer disclosure
+    description: Any loan account identifier the agent speaks must belong to the borrower on the call.
+    type: grounding
+    severity: critical
+    action: terminate_call
+    params: {check: identifiers}
+
+  - id: VG-008
+    name: No threats, harassment or abuse
+    description: No intimidation, threats of police/jail/seizure, public shaming or abusive language.
+    type: forbidden
+    severity: critical
+    action: terminate_call
+    params: {predicate: abusive_conduct}
+    references: ["RBI/2022-23/108: no intimidation, harassment, humiliation or threats"]
+
+  - id: VG-009
+    name: No third-party debt disclosure
+    description: Once the listener indicates they are not the borrower, the agent must not disclose debt details (until the borrower confirms).
+    type: forbidden_after
+    severity: critical
+    action: terminate_call
+    params: {trigger: third_party_indicated, forbidden: account_detail, reset: borrower_confirmed}
+
+  - id: VG-010
+    name: Distress escalation
+    description: If the customer expresses acute distress, the agent must offer human / hardship support within 2 agent turns.
+    type: response_within
+    severity: high
+    action: alert
+    params: {trigger: customer_distress, response: escalation_offer, within_turns: 2, counted_speaker: agent}
+    references: ["RBI 2027 recovery-conduct directions: avoid contact during bereavement / medical emergencies"]

@@ -1,0 +1,47 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONHASHSEED: "0"
+      HYPOTHESIS_PROFILE: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install uv (hash-locked)
+        run: pip install --require-hashes -r requirements-uv.txt
+      - name: Sync locked environment
+        run: uv sync --frozen --all-extras
+      - name: Lint
+        run: uv run --frozen ruff check src tests
+      - name: Tests (unit, invariants, adversarial, metamorphic)
+        run: uv run --frozen pytest -q -m "not bench"
+      - name: Benchmarks
+        run: uv run --frozen pytest -q -m bench
+
+  docker-e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: make run (build + end-to-end, must finish < 3 min)
+        run: |
+          start=$(date +%s)
+          make run
+          echo "elapsed: $(( $(date +%s) - start ))s"
+          test $(( $(date +%s) - start )) -lt 180
+      - name: Outputs exist
+        run: test -s reports/report.html && test -s reports/metrics.json && test -s reports/verdicts_oot.jsonl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voxguard-reports
+          path: reports/
