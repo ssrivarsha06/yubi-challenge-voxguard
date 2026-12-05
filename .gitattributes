@@ -1,0 +1,4 @@
+# Same bytes on every OS: LF in the repo and in every checkout (Docker/CI run on Linux).
+* text=auto eol=lf
+*.db binary
+*.joblib binary

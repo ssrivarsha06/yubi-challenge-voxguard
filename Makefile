@@ -11,7 +11,7 @@ run: build ## build image + end-to-end run; outputs land in ./reports
 	docker run --rm --user "$$(id -u):$$(id -g)" -v "$(OUT):/app/out" $(IMAGE)
 
 build: ## build the production image
-	docker build -t $(IMAGE) .
+	docker build --target runtime -t $(IMAGE) .
 
 docker-test: ## run the full test-suite inside the pinned container
 	docker build --target test -t $(IMAGE)-test .
