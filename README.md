@@ -123,12 +123,17 @@ notes/ai_log.md              AI-assistance audit log (kept live during the build
 |---|---|
 | `make run` | build image + end-to-end run (generate -> train/calibrate -> audit -> evaluate -> bench -> report) |
 | `make docker-test` | full test-suite inside the pinned container |
-| `make serve` | streaming API on :8080 (bootstraps a seeded demo ledger + model) |
+| `make serve` / `voxguard serve` | streaming API + **Live Call Monitor UI at http://localhost:8080/** (bootstraps a seeded demo ledger + model) |
 | `voxguard generate --out d --n-calls 500 --families oot` | synthetic calls + ledger + labels |
 | `voxguard train --turns d/turns.jsonl --out model` | train + isotonic calibration |
 | `voxguard audit --calls d/calls.jsonl --ledger d/ledger.json --model model --sink alerts.db` | batch audit |
 | `voxguard evaluate --verdicts reports/verdicts.jsonl --labels d/labels.jsonl` | score against ground truth |
 | `voxguard validate-policies policies/default.yaml` | lint a policy pack |
+
+**Live Call Monitor** - open http://localhost:8080/ after `voxguard serve`: pick a sample call (compliant,
+OTP phishing, Hinglish+homoglyph OTP, threat, spoken Aadhaar, prompt injection, hallucinated EMI, third-party
+disclosure, ignored distress, 19:30 dial) or type your own turns; each turn goes through the real streaming
+endpoints and shows its verdict, the kill-switch banner and redacted evidence. Swagger is at `/docs`.
 
 Streaming example:
 

@@ -7,6 +7,7 @@ Online mode, driven by the voice platform during the call:
 Post-call mode:
   POST /v1/audit                    full CallRecord -> CallVerdict
 Ops: GET /healthz, GET /metrics (Prometheus text), GET /v1/policies, GET /v1/calls/{call_id}/verdict
+UI : GET /  (Live Call Monitor - replays calls turn by turn through the endpoints above)
 
 Delivery semantics: turn ingestion is idempotent (a retried identical turn returns its cached
 outcome; a different payload under the same turn_id is a 409), out-of-order turns wait in a bounded
@@ -24,11 +25,13 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import HTMLResponse, PlainTextResponse
 from pydantic import BaseModel
 
 from voxguard import __version__
 from voxguard.engine.session import AuditEngine, CallSession, TurnOutcome
+from voxguard.ingest.console import CONSOLE_HTML
+from voxguard.ingest.samples import sample_calls
 from voxguard.schemas import Action, CallMeta, CallRecord, CallVerdict, ReviewItem, Turn, Violation
 
 MAX_REORDER_BUFFER = 8
@@ -142,6 +145,19 @@ def create_app(
     reg = _Registry(engine, sink, session_ttl_s, clock)
     app = FastAPI(title="VoxGuard", version=__version__, description="Policy-as-code voice-agent auditor")
     app.state.registry = reg
+
+    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+    def console() -> str:
+        return CONSOLE_HTML
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> PlainTextResponse:
+        return PlainTextResponse("", status_code=204)
+
+    @app.get("/v1/samples")
+    def samples() -> list[dict[str, object]]:
+        """Sample calls for the live console, built against the loaded ledger."""
+        return sample_calls(engine.ledger)
 
     @app.get("/healthz")
     def healthz() -> dict[str, object]:

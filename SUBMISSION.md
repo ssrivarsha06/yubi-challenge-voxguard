@@ -15,7 +15,7 @@ Collections voice agents place ~100k calls/day. Each call must be audited, onlin
 Trade-off: deterministic rules are the auditable floor; ML only **adds** findings; the uncertain band goes to an optional Claude judge (redacted text, JSON schema) or human review. The judge is off by default, so `make run` is offline and deterministic.
 
 ## 3. User Interface
-Static `report.html`: KPIs, invariant checklist, per-policy precision/recall with Wilson CIs, robustness, reliability diagrams, latency/cost, redacted evidence; every chart has a table. Plus a FastAPI service and CLI.
+**Live Call Monitor** (`voxguard serve`, then `/`): replays calls through the streaming API, flagging each turn live. **`report.html`**: KPIs, invariants, per-policy precision/recall with Wilson CIs, calibration, latency, redacted evidence. Plus a CLI.
 
 ## 4. Architecture & Technical Approach
 Per turn, once: **offset-preserving normalisation** (homoglyph/zero-width folding, Devanagari digits, English/Hindi/Tamil spoken numbers, disfluencies), so findings map to exact original characters; **checksummed PII** (Verhoeff, Luhn, PAN; split across turns); **Indian amount/account parsing** in `Decimal` against the ledger; **TF-IDF + logistic regression, isotonic-calibrated** for abuse/distress. Policies compile to finite-state monitors ordered by `(turn_id, char offset)`; sharding is by `borrower_id`.
