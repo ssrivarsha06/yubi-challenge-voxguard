@@ -2,7 +2,7 @@
 **Candidate Name:** Srivarsha
 **Institution & Roll Identifier:** Vellore Institute of Technology | 23BCE1978
 **GitHub Repository Link:** https://github.com/ssrivarsha06/yubi-challenge-voxguard
-**Target Commit Hash:** e4b643fc524a2544062e46696888f5e643434edd
+**Target Commit Hash:** 2029c94e30baa35eba853fbaae63a1946684cb8d
 
 ## 1. Problem Definition
 Collections voice agents place ~100k calls/day. Each call must be audited, online and post-call, for calling hours, disclosure, credential phishing, PII leaks, hallucinated amounts, cross-customer leakage, threats, third-party disclosure and distress handling. The auditor must itself be provably correct: never drop a call, never double-alert, never let a model override a hard rule, never leak the PII it finds.
